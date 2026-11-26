@@ -1,0 +1,2 @@
+v1.0 - Built CLI script using pathlib & os
+v2.0 - Connected the project to a Flask web interface

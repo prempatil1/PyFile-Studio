@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PyFile Studio — Python File Handling UI</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .toast-enter {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 transition-colors duration-200 antialiased">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-[#0B1120]/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+          <i data-lucide="folder-code" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">PyFile Studio</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+              pathlib CRUD
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Interactive Python File Handling Interface</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/70 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="headerFileCount">0 files</span>
+          <span class="text-slate-400 dark:text-slate-600">•</span>
+          <span id="headerTotalSize">0 B</span>
+        </div>
+
+        <button id="resetDemoBtn" type="button" title="Reset sample files"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Reset</span>
+        </button>
+
+        <button id="themeToggleBtn" type="button" aria-label="Toggle theme"
+          class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition">
+          <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Sidebar: Workspace File Explorer -->
+      <aside class="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="hard-drive" class="w-4 h-4 text-indigo-500"></i>
+            <h2 class="text-sm font-semibold">Workspace Explorer</h2>
+          </div>
+          <button id="quickCreateBtn" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            New File
+          </button>
+        </div>
+
+        <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="searchInput" type="text" placeholder="Filter files..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl text-sm bg-slate-100 dark:bg-slate-900/90 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition text-slate-800 dark:text-slate-100 placeholder-slate-400" />
+          </div>
+        </div>
+
+        <div id="fileList" class="p-2.5 space-y-1.5 max-h-[360px] lg:max-h-[480px] overflow-y-auto custom-scroll">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span class="font-mono truncate">./workspace/</span>
+          <span id="sidebarStatus">Ready</span>
+        </div>
+      </aside>
+
+      <!-- Right Area: Operations Panel + Live Python Console -->
+      <section class="lg:col-span-8 space-y-6">
+
+        <!-- Operation Switcher + Active Panel Card -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-sm overflow-hidden">
+
+          <!-- 4 Operation Tabs (Matches CLI Options 1-4) -->
+          <div class="p-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <button type="button" data-tab="create"
+              class="tab-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+              <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+              <span>1. Create</span>
+            </button>
+            <button type="button" data-tab="read"
+              class="tab-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span>2. Read</span>
+            </button>
+            <button type="button" data-tab="update"
+              class="tab-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+              <i data-lucide="file-pen-line" class="w-4 h-4"></i>
+              <span>3. Update</span>
+            </button>
+            <button type="button" data-tab="delete"
+              class="tab-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>4. Delete</span>
+            </button>
+          </div>
+
+          <!-- Panel 1: CREATE FILE -->
+          <div id="panel-create" class="tab-panel p-5 sm:p-6 hidden">
+            <div class="flex items-start justify-between gap-4 mb-5">
+              <div>
+                <h3 class="text-base font-bold flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                  Create New File
+                </h3>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                  Maps to <code class="font-mono text-indigo-600 dark:text-indigo-400">createfile()</code> — creates a new file if it doesn't already exist.
+                </p>
+              </div>
+            </div>
+
+            <form id="createForm" class="space-y-4">
+              <div>
+                <label for="createFileName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  File Name
+                </label>
+                <input id="createFileName" type="text" placeholder="e.g., notes.txt or summary.md" autocomplete="off"
+                  class="w-full px-3.5 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition" />
+              </div>
+
+              <div>
+                <label for="createFileContent" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  Initial Content
+                </label>
+                <textarea id="createFileContent" rows="6" placeholder="Write the content you want to save..."
+                  class="w-full px-3.5 py-3 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition resize-y"></textarea>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span class="text-xs text-slate-500 dark:text-slate-400 font-mono">mode: "w" (UTF-8)</span>
+                <button type="submit"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  Create File
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Panel 2: READ FILE -->
+          <div id="panel-read" class="tab-panel p-5 sm:p-6 hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-base font-bold flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                  Read File Content
+                </h3>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                  Maps to <code class="font-mono text-indigo-600 dark:text-indigo-400">readfile()</code> — inspect, copy, or export any workspace file.
+                </p>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="copyContentBtn" type="button"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  Copy
+                </button>
+                <button id="downloadFileBtn" type="button"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  Download
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label for="readFileSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Selected File
+              </label>
+              <select id="readFileSelect"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 outline-none transition">
+              </select>
+            </div>
+
+            <!-- Code/Text Preview Box -->
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B1120] overflow-hidden">
+              <div class="px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span id="readMetaName" class="font-mono font-medium text-slate-700 dark:text-slate-200">No file selected</span>
+                <div class="flex items-center gap-3 font-mono">
+                  <span id="readMetaLines">0 lines</span>
+                  <span id="readMetaWords">0 words</span>
+                  <span id="readMetaBytes">0 B</span>
+                </div>
+              </div>
+              <div id="readContentBox" class="p-4 font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto max-h-72 overflow-y-auto custom-scroll whitespace-pre-wrap text-slate-800 dark:text-slate-200"></div>
+            </div>
+          </div>
+
+          <!-- Panel 3: UPDATE FILE (Rename / Append / Overwrite) -->
+          <div id="panel-update" class="tab-panel p-5 sm:p-6 hidden">
+            <div class="mb-4">
+              <h3 class="text-base font-bold flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                Update Existing File
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Maps to <code class="font-mono text-indigo-600 dark:text-indigo-400">updatefile()</code> — choose Rename, Append, or Overwrite.
+              </p>
+            </div>
+
+            <div class="mb-4">
+              <label for="updateFileSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Target File
+              </label>
+              <select id="updateFileSelect"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-amber-500 outline-none transition">
+              </select>
+            </div>
+
+            <!-- Sub-operation Pill Switcher -->
+            <div class="grid grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-5">
+              <button type="button" data-subop="rename"
+                class="subop-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-center">
+                1. Rename
+              </button>
+              <button type="button" data-subop="append"
+                class="subop-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-center">
+                2. Append
+              </button>
+              <button type="button" data-subop="overwrite"
+                class="subop-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-center">
+                3. Overwrite
+              </button>
+            </div>
+
+            <!-- Sub-op 1: Rename -->
+            <form id="renameForm" class="subop-panel space-y-4">
+              <div>
+                <label for="renameNewName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  New File Name
+                </label>
+                <input id="renameNewName" type="text" placeholder="Enter new file name..." autocomplete="off"
+                  class="w-full px-3.5 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-amber-500 outline-none transition" />
+              </div>
+              <div class="flex justify-end">
+                <button type="submit"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md shadow-amber-500/20 transition">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                  Rename File
+                </button>
+              </div>
+            </form>
+
+            <!-- Sub-op 2: Append -->
+            <form id="appendForm" class="subop-panel space-y-4 hidden">
+              <div>
+                <label for="appendText" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  Text to Append (added on a new line)
+                </label>
+                <textarea id="appendText" rows="4" placeholder="Enter text to append at the end of the file..."
+                  class="w-full px-3.5 py-3 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-amber-500 outline-none transition resize-y"></textarea>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md shadow-amber-500/20 transition">
+                  <i data-lucide="list-plus" class="w-4 h-4"></i>
+                  Append Content
+                </button>
+              </div>
+            </form>
+
+            <!-- Sub-op 3: Overwrite -->
+            <form id="overwriteForm" class="subop-panel space-y-4 hidden">
+              <div>
+                <label for="overwriteText" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  Replacement Content (replaces entire file)
+                </label>
+                <textarea id="overwriteText" rows="5" placeholder="Write the new full content..."
+                  class="w-full px-3.5 py-3 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-amber-500 outline-none transition resize-y"></textarea>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md shadow-amber-500/20 transition">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                  Overwrite File
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Panel 4: DELETE FILE -->
+          <div id="panel-delete" class="tab-panel p-5 sm:p-6 hidden">
+            <div class="mb-5">
+              <h3 class="text-base font-bold flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                Delete File
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Maps to <code class="font-mono text-indigo-600 dark:text-indigo-400">deletefile()</code> — permanently removes the selected file using <code class="font-mono">path.unlink()</code>.
+              </p>
+            </div>
+
+            <div class="mb-5">
+              <label for="deleteFileSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Select File to Delete
+              </label>
+              <select id="deleteFileSelect"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-rose-500 outline-none transition">
+              </select>
+            </div>
+
+            <div class="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3">
+                <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-500 shrink-0 mt-0.5"></i>
+                <div>
+                  <p class="text-sm font-semibold text-rose-600 dark:text-rose-400">Danger Zone</p>
+                  <p id="deleteTargetSummary" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    Select a file above to remove it from the workspace.
+                  </p>
+                </div>
+              </div>
+              <button id="openDeleteModalBtn" type="button"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-600/20 transition shrink-0">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                Delete File
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Live Python pathlib Execution Console -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 shadow-sm overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+              </div>
+              <span class="ml-2 text-xs font-mono text-slate-400">pathlib_console.py — Live Execution Log</span>
+            </div>
+            <button id="clearLogBtn" type="button"
+              class="text-xs font-mono text-slate-400 hover:text-slate-200 transition px-2 py-0.5 rounded hover:bg-slate-800">
+              Clear
+            </button>
+          </div>
+          <div id="consoleOutput" class="p-4 font-mono text-xs leading-relaxed max-h-48 overflow-y-auto custom-scroll space-y-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- In-Page Delete Confirmation Modal -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-2xl p-6">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 class="text-base font-bold">Confirm File Deletion</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400">This calls <code class="font-mono">Path.unlink()</code></p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">
+        Are you sure you want to permanently delete <span id="modalDeleteFileName" class="font-mono font-semibold text-rose-500"></span>?
+      </p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button id="cancelDeleteBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          Cancel
+        </button>
+        <button id="confirmDeleteBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+          Yes, Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const API = "/api";
+    const state = { files: [], selectedId: null, activeTab: "read", activeSubOp: "rename", searchQuery: "", logs: [] };
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    }
+    function formatBytes(str) {
+      const bytes = new Blob([str || ""]).size;
+      return bytes < 1024 ? bytes + " B" : (bytes / 1024).toFixed(1) + " KB";
+    }
+    function nowTime() {
+      return new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+    }
+    function getSelectedFile() { return state.files.find(f => f.id === state.selectedId) || null; }
+    async function api(url, options = {}) {
+      const response = await fetch(API + url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+    function addLog(code, result, type = "success") {
+      state.logs.unshift({ time: nowTime(), code, result, type });
+      if (state.logs.length > 25) state.logs.pop();
+      renderConsole();
+    }
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toastContainer");
+      const colors = {
+        success:"bg-emerald-600 text-white border-emerald-500",
+        error:"bg-rose-600 text-white border-rose-500",
+        info:"bg-indigo-600 text-white border-indigo-500"
+      };
+      const toast = document.createElement("div");
+      toast.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => { toast.style.opacity="0"; toast.style.transition="all .2s ease"; setTimeout(() => toast.remove(), 220); }, 2800);
+    }
+    function renderHeaderStats() {
+      const count = state.files.length;
+      const total = state.files.reduce((n, f) => n + new Blob([f.content || ""]).size, 0);
+      document.getElementById("headerFileCount").textContent = `${count} ${count === 1 ? "file" : "files"}`;
+      document.getElementById("headerTotalSize").textContent = total < 1024 ? `${total} B` : `${(total/1024).toFixed(1)} KB`;
+      document.getElementById("sidebarStatus").textContent = `${count} item${count === 1 ? "" : "s"}`;
+    }
+    function renderFileList() {
+      const el = document.getElementById("fileList");
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = state.files.filter(f => f.name.toLowerCase().includes(q));
+      el.innerHTML = "";
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "py-10 px-4 text-center text-xs text-slate-400";
+        empty.textContent = state.files.length ? "No files match your filter." : "Workspace is empty. Create a file to begin.";
+        el.appendChild(empty); return;
+      }
+      filtered.forEach(file => {
+        const selected = file.id === state.selectedId;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${selected ? "bg-indigo-500/10 border-indigo-500/40 text-indigo-700 dark:text-indigo-300" : "bg-transparent border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-300"}`;
+        const left = document.createElement("div"); left.className = "flex items-center gap-2.5 min-w-0";
+        left.innerHTML = `<i data-lucide="file-code-2" class="w-4 h-4 shrink-0 ${selected ? "text-indigo-500" : "text-slate-400"}"></i>`;
+        const wrap = document.createElement("div"); wrap.className = "min-w-0";
+        const name = document.createElement("p"); name.className = "text-sm font-mono font-medium truncate"; name.textContent = file.name;
+        const meta = document.createElement("p"); meta.className = "text-[11px] text-slate-400 truncate"; meta.textContent = `${formatBytes(file.content)} • ${file.updatedAt || "Saved"}`;
+        wrap.append(name, meta); left.append(wrap); btn.append(left);
+        btn.addEventListener("click", async () => { state.selectedId = file.id; await refreshSelectedContent(); renderAll(); });
+        el.append(btn);
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+    function populateFileSelects() {
+      ["readFileSelect", "updateFileSelect", "deleteFileSelect"].forEach(id => {
+        const sel = document.getElementById(id); sel.innerHTML = "";
+        if (!state.files.length) {
+          const opt = document.createElement("option"); opt.value = ""; opt.textContent = "-- No files available --";
+          sel.append(opt); sel.disabled = true;
+        } else {
+          sel.disabled = false;
+          state.files.forEach(f => { const opt = document.createElement("option"); opt.value=f.id; opt.textContent=f.name; opt.selected=f.id===state.selectedId; sel.append(opt); });
+        }
+      });
+    }
+    function renderReadPanel() {
+      const f = getSelectedFile();
+      const name = document.getElementById("readMetaName"), lines = document.getElementById("readMetaLines");
+      const words = document.getElementById("readMetaWords"), bytes = document.getElementById("readMetaBytes");
+      const box = document.getElementById("readContentBox");
+      if (!f) { name.textContent="No file selected"; lines.textContent="0 lines"; words.textContent="0 words"; bytes.textContent="0 B"; box.textContent="Create a file in tab 1 to view its contents here."; return; }
+      const content=f.content || "";
+      const lc=content===""?0:content.split("\n").length, wc=content.trim()===""?0:content.trim().split(/\s+/).length;
+      name.textContent=f.name; lines.textContent=`${lc} ${lc===1?"line":"lines"}`; words.textContent=`${wc} ${wc===1?"word":"words"}`;
+      bytes.textContent=formatBytes(content); box.textContent=content || "(empty file)";
+    }
+    function renderUpdatePanel() {
+      const f=getSelectedFile(); document.getElementById("overwriteText").value=f?f.content:"";
+      document.querySelectorAll(".subop-btn").forEach(btn => {
+        const active=btn.dataset.subop===state.activeSubOp;
+        btn.className=`subop-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-center ${active?"bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-sm":"text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"}`;
+      });
+      document.getElementById("renameForm").classList.toggle("hidden",state.activeSubOp!=="rename");
+      document.getElementById("appendForm").classList.toggle("hidden",state.activeSubOp!=="append");
+      document.getElementById("overwriteForm").classList.toggle("hidden",state.activeSubOp!=="overwrite");
+    }
+    function renderDeletePanel() {
+      const f=getSelectedFile(), summary=document.getElementById("deleteTargetSummary"), btn=document.getElementById("openDeleteModalBtn");
+      summary.textContent=f?`Ready to delete "${f.name}" (${formatBytes(f.content)}).`:"No files available to delete.";
+      btn.disabled=!f; btn.classList.toggle("opacity-50",!f); btn.classList.toggle("cursor-not-allowed",!f);
+    }
+    function renderTabs() {
+      const styles={create:"bg-emerald-600 text-white shadow-sm",read:"bg-indigo-600 text-white shadow-sm",update:"bg-amber-500 text-slate-950 shadow-sm",delete:"bg-rose-600 text-white shadow-sm"};
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.className=`tab-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${btn.dataset.tab===state.activeTab?styles[state.activeTab]:"text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"}`;
+      });
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden",p.id!==`panel-${state.activeTab}`));
+    }
+    function renderConsole() {
+      const el=document.getElementById("consoleOutput"); el.innerHTML="";
+      if(!state.logs.length){const p=document.createElement("p");p.className="text-slate-500";p.textContent="# Run any Create, Read, Update, or Delete action to see the live Python log here...";el.append(p);return;}
+      state.logs.forEach(entry=>{
+        const row=document.createElement("div");row.className="border-l-2 pl-3 py-0.5 "+(entry.type==="error"?"border-rose-500":"border-emerald-500");
+        const l1=document.createElement("div");l1.className="flex items-center gap-2 text-slate-300";
+        const time=document.createElement("span");time.className="text-slate-500";time.textContent=`[${entry.time}]`;
+        const prompt=document.createElement("span");prompt.className="text-indigo-400";prompt.textContent=">>>";
+        const code=document.createElement("span");code.textContent=entry.code;l1.append(time,prompt,code);
+        const l2=document.createElement("div");l2.className=(entry.type==="error"?"text-rose-400":"text-emerald-400")+" mt-0.5";l2.textContent="→ "+entry.result;
+        row.append(l1,l2);el.append(row);
+      });
+    }
+    function renderAll() {
+      if(state.selectedId && !state.files.some(f=>f.id===state.selectedId)) state.selectedId=state.files[0]?.id||null;
+      renderHeaderStats();renderFileList();populateFileSelects();renderTabs();renderReadPanel();renderUpdatePanel();renderDeletePanel();renderConsole();
+    }
+    async function loadFiles() {
+      const data=await api("/files");
+      state.files=data.files;
+      if(!state.selectedId || !state.files.some(f=>f.id===state.selectedId)) state.selectedId=state.files[0]?.id||null;
+      await refreshSelectedContent(); renderAll();
+    }
+    async function refreshSelectedContent() {
+      const f=getSelectedFile(); if(!f)return;
+      const data=await api(`/files/${encodeURIComponent(f.name)}`);
+      f.content=data.content;
+    }
+    function handleError(err) { showToast(err.message || "Something went wrong","error"); addLog("Backend request",""+(err.message||err),"error"); }
+
+    document.querySelectorAll(".tab-btn").forEach(btn=>btn.addEventListener("click",()=>{state.activeTab=btn.dataset.tab;renderTabs();const f=getSelectedFile();if(state.activeTab==="read"&&f)addLog(`Path("${f.name}").read_text()`,"loaded file content from Python backend");}));
+    document.querySelectorAll(".subop-btn").forEach(btn=>btn.addEventListener("click",()=>{state.activeSubOp=btn.dataset.subop;renderUpdatePanel();}));
+    document.getElementById("quickCreateBtn").addEventListener("click",()=>{state.activeTab="create";renderTabs();document.getElementById("createFileName").focus();});
+    document.getElementById("searchInput").addEventListener("input",e=>{state.searchQuery=e.target.value;renderFileList();});
+    ["readFileSelect","updateFileSelect","deleteFileSelect"].forEach(id=>document.getElementById(id).addEventListener("change",async e=>{state.selectedId=e.target.value;try{await refreshSelectedContent();renderAll();}catch(err){handleError(err);}}));
+
+    document.getElementById("createForm").addEventListener("submit",async e=>{
+      e.preventDefault();const nameInput=document.getElementById("createFileName"),contentInput=document.getElementById("createFileContent");
+      const name=nameInput.value.trim(),content=contentInput.value;if(!name){showToast("Please enter a valid file name.","error");return;}
+      try{await api("/files",{method:"POST",body:JSON.stringify({name,content})});addLog(`Path("${name}").write_text(...)`,"file created on disk");showToast(`Created "${name}" successfully!`);nameInput.value="";contentInput.value="";await loadFiles();state.activeTab="read";renderAll();}
+      catch(err){handleError(err);}
+    });
+    document.getElementById("copyContentBtn").addEventListener("click",async()=>{const f=getSelectedFile();if(!f)return;try{await navigator.clipboard.writeText(f.content||"");showToast("Copied content to clipboard!","info");}catch{showToast("Copy failed in this browser.","error");}});
+    document.getElementById("downloadFileBtn").addEventListener("click",()=>{const f=getSelectedFile();if(!f)return;const blob=new Blob([f.content||""],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=f.name;a.click();URL.revokeObjectURL(url);});
+    document.getElementById("renameForm").addEventListener("submit",async e=>{
+      e.preventDefault();const f=getSelectedFile(),newName=document.getElementById("renameNewName").value.trim();if(!f||!newName)return;
+      try{await api(`/files/${encodeURIComponent(f.name)}`,{method:"PATCH",body:JSON.stringify({action:"rename",new_name:newName})});addLog(`Path("${f.name}").rename(Path("${newName}"))`,"renamed on disk");showToast(`Renamed to "${newName}"`);document.getElementById("renameNewName").value="";await loadFiles();}
+      catch(err){handleError(err);}
+    });
+    document.getElementById("appendForm").addEventListener("submit",async e=>{
+      e.preventDefault();const f=getSelectedFile(),text=document.getElementById("appendText").value;if(!f||!text.trim())return;
+      try{await api(`/files/${encodeURIComponent(f.name)}`,{method:"PATCH",body:JSON.stringify({action:"append",content:text})});addLog(`Path("${f.name}").open("a")`,"content appended on disk");showToast(`Appended to "${f.name}"`);document.getElementById("appendText").value="";await loadFiles();}
+      catch(err){handleError(err);}
+    });
+    document.getElementById("overwriteForm").addEventListener("submit",async e=>{
+      e.preventDefault();const f=getSelectedFile();if(!f)return;
+      try{await api(`/files/${encodeURIComponent(f.name)}`,{method:"PATCH",body:JSON.stringify({action:"overwrite",content:document.getElementById("overwriteText").value})});addLog(`Path("${f.name}").write_text(...)`,"file overwritten on disk");showToast(`Overwrote "${f.name}"`);await loadFiles();}
+      catch(err){handleError(err);}
+    });
+    const deleteModal=document.getElementById("deleteModal");
+    document.getElementById("openDeleteModalBtn").addEventListener("click",()=>{const f=getSelectedFile();if(!f)return;document.getElementById("modalDeleteFileName").textContent=f.name;deleteModal.classList.remove("hidden");deleteModal.classList.add("flex");});
+    document.getElementById("cancelDeleteBtn").addEventListener("click",()=>{deleteModal.classList.add("hidden");deleteModal.classList.remove("flex");});
+    document.getElementById("confirmDeleteBtn").addEventListener("click",async()=>{const f=getSelectedFile();if(!f)return;try{await api(`/files/${encodeURIComponent(f.name)}`,{method:"DELETE"});deleteModal.classList.add("hidden");deleteModal.classList.remove("flex");addLog(`Path("${f.name}").unlink()`,"file deleted from disk");showToast(`Deleted "${f.name}"`);await loadFiles();}catch(err){handleError(err);}});
+    document.getElementById("clearLogBtn").addEventListener("click",()=>{state.logs=[];renderConsole();});
+    document.getElementById("resetDemoBtn").addEventListener("click",async()=>{try{await api("/reset",{method:"POST"});addLog("workspace.reset()","sample files restored on disk");showToast("Demo workspace restored!","info");state.selectedId=null;await loadFiles();}catch(err){handleError(err);}});
+    document.getElementById("themeToggleBtn").addEventListener("click",()=>document.documentElement.classList.toggle("dark"));
+
+    loadFiles().catch(handleError);
+    if(window.lucide)lucide.createIcons();
+  </script>
+</body>
+</html>

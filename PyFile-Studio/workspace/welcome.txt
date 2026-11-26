@@ -1,0 +1,7 @@
+Welcome to PyFile Studio!
+
+This app performs real Python pathlib operations:
+1. Create
+2. Read
+3. Update
+4. Delete
